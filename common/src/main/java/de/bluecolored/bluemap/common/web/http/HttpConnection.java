@@ -24,6 +24,9 @@
  */
 package de.bluecolored.bluemap.common.web.http;
 
+import de.bluecolored.bluemap.common.web.bandwidth.BandwidthLimiter;
+import de.bluecolored.bluemap.common.web.bandwidth.LimitingOutputStream;
+import de.bluecolored.bluemap.common.web.bandwidth.WriteBackpressureMonitor;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.util.stream.LimitExceededException;
 
@@ -31,6 +34,7 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 
@@ -44,11 +48,21 @@ public class HttpConnection implements Runnable {
     private boolean responseOpen = false;
 
     public HttpConnection(Socket socket, HttpRequestHandler requestHandler) throws IOException {
+        this(socket, requestHandler, null, null);
+    }
+
+    public HttpConnection(Socket socket, HttpRequestHandler requestHandler,
+                          BandwidthLimiter limiter, WriteBackpressureMonitor backpressure) throws IOException {
         this.socket = socket;
         this.requestHandler = requestHandler;
 
         this.requestIn = new HttpRequestInputStream(new BufferedInputStream(socket.getInputStream()), socket.getInetAddress());
-        this.responseOut = new HttpResponseOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+
+        OutputStream output = socket.getOutputStream();
+        if (limiter != null) {
+            output = new LimitingOutputStream(output, limiter, backpressure, socket.getInetAddress());
+        }
+        this.responseOut = new HttpResponseOutputStream(new BufferedOutputStream(output));
     }
 
     public void run() {

@@ -5,6 +5,8 @@ plugins {
 group = "de.bluecolored"
 version = gitVersion()
 
+val fabricOnlyBuild = providers.gradleProperty("fabricOnly").orNull?.toBoolean() ?: false
+
 repositories {
     maven ("https://repo.bluecolored.de/releases") {
         content { includeGroupByRegex ("de\\.bluecolored.*") }
@@ -26,8 +28,10 @@ repositories {
     maven ("https://libraries.minecraft.net")
     maven ("https://repo.papermc.io/repository/maven-public")
     maven ( "https://maven.fabricmc.net" )
-    maven ( "https://maven.neoforged.net/releases" )
-    maven ( "https://maven.minecraftforge.net" )
+    if (!fabricOnlyBuild) {
+        maven ( "https://maven.neoforged.net/releases" )
+        maven ( "https://maven.minecraftforge.net" )
+    }
 }
 
 publishing {

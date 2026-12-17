@@ -49,6 +49,7 @@ import de.bluecolored.bluemap.common.serverinterface.Server;
 import de.bluecolored.bluemap.common.serverinterface.ServerEventListener;
 import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
 import de.bluecolored.bluemap.common.web.*;
+import de.bluecolored.bluemap.common.web.bandwidth.BandwidthLimitRuntime;
 import de.bluecolored.bluemap.common.web.http.HttpServer;
 import de.bluecolored.bluemap.core.BlueMap;
 import de.bluecolored.bluemap.core.logger.Logger;
@@ -107,6 +108,7 @@ public class Plugin implements ServerEventListener {
     private BlueMapAPIImpl api;
 
     private HttpServer webServer;
+    private BandwidthLimitRuntime bandwidthLimit;
     private RoutingRequestHandler webRequestHandler;
     private Logger webLogger;
 
@@ -255,6 +257,8 @@ public class Plugin implements ServerEventListener {
                     }
                     webLogger = Logger.combine(webLoggerList);
 
+                    this.bandwidthLimit = BandwidthLimitRuntime.create(webserverConfig.getBandwidthLimit());
+
                     try {
                         webServer = new HttpServer(
                                 "BlueMap-Webserver",
@@ -264,6 +268,13 @@ public class Plugin implements ServerEventListener {
                                         webLogger
                                 )
                         );
+                        if (bandwidthLimit != null) {
+                            webServer.setBandwidthLimit(
+                                    bandwidthLimit.getLimiter(),
+                                    bandwidthLimit.getBackpressure(),
+                                    bandwidthLimit.getSocketSendBufferBytes()
+                            );
+                        }
                         webServer.bind(new InetSocketAddress(
                                 webserverConfig.resolveIp(),
                                 webserverConfig.getPort()
@@ -497,6 +508,11 @@ public class Plugin implements ServerEventListener {
                             Logger.global.logError("Failed to close the webserver!", ex);
                         }
                         webServer = null;
+                    }
+
+                    if (bandwidthLimit != null) {
+                        bandwidthLimit.close();
+                        bandwidthLimit = null;
                     }
 
                     if (webRequestHandler != null) {

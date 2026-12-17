@@ -40,6 +40,7 @@ import de.bluecolored.bluemap.common.rendermanager.RenderManager;
 import de.bluecolored.bluemap.common.rendermanager.RenderTask;
 import de.bluecolored.bluemap.common.rendermanager.TileUpdateStrategy;
 import de.bluecolored.bluemap.common.web.*;
+import de.bluecolored.bluemap.common.web.bandwidth.BandwidthLimitRuntime;
 import de.bluecolored.bluemap.common.web.http.HttpRequestHandler;
 import de.bluecolored.bluemap.common.web.http.HttpServer;
 import de.bluecolored.bluemap.core.BlueMap;
@@ -306,13 +307,23 @@ public class BlueMapCLI {
                 Logger.combine(webLoggerList)
         );
 
+        boolean started = false;
+        BandwidthLimitRuntime bandwidthLimit = BandwidthLimitRuntime.create(config.getBandwidthLimit());
         try {
             HttpServer webServer = new HttpServer("BlueMap-Webserver", handler);
+            if (bandwidthLimit != null) {
+                webServer.setBandwidthLimit(
+                        bandwidthLimit.getLimiter(),
+                        bandwidthLimit.getBackpressure(),
+                        bandwidthLimit.getSocketSendBufferBytes()
+                );
+            }
             webServer.bind(new InetSocketAddress(
                     config.resolveIp(),
                     config.getPort()
             ));
             webServer.start();
+            started = true;
         } catch (UnknownHostException ex) {
             throw new ConfigurationException("BlueMap failed to resolve the ip in your webserver-config.\n" +
                     "Check if that is correctly configured.", ex);
@@ -324,6 +335,8 @@ public class BlueMapCLI {
                     BlueMap failed to initialize the webserver.
                     Check your webserver-config if everything is configured correctly.
                     (Make sure you DON'T use the same port for bluemap that you also use for your minecraft server)""", ex);
+        } finally {
+            if (!started && bandwidthLimit != null) bandwidthLimit.close();
         }
     }
 

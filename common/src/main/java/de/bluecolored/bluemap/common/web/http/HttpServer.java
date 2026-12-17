@@ -24,6 +24,8 @@
  */
 package de.bluecolored.bluemap.common.web.http;
 
+import de.bluecolored.bluemap.common.web.bandwidth.BandwidthLimiter;
+import de.bluecolored.bluemap.common.web.bandwidth.WriteBackpressureMonitor;
 import de.bluecolored.bluemap.core.logger.Logger;
 import lombok.Getter;
 import lombok.Setter;
@@ -44,6 +46,10 @@ public class HttpServer extends Server {
     private HttpRequestHandler requestHandler;
     private final ExecutorService executor;
 
+    private BandwidthLimiter bandwidthLimiter;
+    private WriteBackpressureMonitor writeBackpressure;
+    private int sendBufferBytes = -1;
+
     private final AtomicInteger activeConnections = new AtomicInteger();
 
     public HttpServer(String name, HttpRequestHandler requestHandler, ExecutorService executor) throws IOException {
@@ -54,6 +60,18 @@ public class HttpServer extends Server {
 
     public HttpServer(String name, HttpRequestHandler requestHandler) throws IOException {
         this(name, requestHandler, Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    /**
+     * Configures a process-wide upload limiter for all connections of this server. Must be called
+     * before the server is started.
+     */
+    public void setBandwidthLimit(BandwidthLimiter bandwidthLimiter,
+                                  WriteBackpressureMonitor writeBackpressure,
+                                  int sendBufferBytes) {
+        this.bandwidthLimiter = bandwidthLimiter;
+        this.writeBackpressure = writeBackpressure;
+        this.sendBufferBytes = sendBufferBytes;
     }
 
     @Override
@@ -68,7 +86,15 @@ public class HttpServer extends Server {
         try {
             connection.socket().setSoTimeout(READ_TIMEOUT);
             connection.socket().setTcpNoDelay(true);
-            HttpConnection httpConnection = new HttpConnection(connection.socket(), requestHandler);
+            if (sendBufferBytes > 0) {
+                try {
+                    connection.socket().setSendBufferSize(sendBufferBytes);
+                } catch (IOException ex) {
+                    Logger.global.logDebug("Failed to set the socket send buffer size: " + ex);
+                }
+            }
+            HttpConnection httpConnection = new HttpConnection(connection.socket(), requestHandler,
+                    bandwidthLimiter, writeBackpressure);
             executor.execute(() -> {
                 try {
                     httpConnection.run();

@@ -46,6 +46,8 @@ public class WebserverConfig {
 
     private boolean sseEnabled = true;
 
+    private BandwidthLimitConfig bandwidthLimit = new BandwidthLimitConfig();
+
     private LogConfig log = new LogConfig();
 
     private Map<String, String> additionalHeaders = Map.of();

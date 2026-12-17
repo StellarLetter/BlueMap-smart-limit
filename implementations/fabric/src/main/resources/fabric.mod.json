@@ -22,6 +22,11 @@
     ]
   },
 
+  "mixins": [
+    "bluemap.mixins.json",
+    "bluemap-voice.mixins.json"
+  ],
+
   "depends": {
     "java": ">=${java_version}",
     "minecraft": "*",
@@ -29,5 +34,7 @@
     "fabric-api-base": "*"
   },
 
-  "suggests": {}
+  "suggests": {
+    "voicechat": "*"
+  }
 }

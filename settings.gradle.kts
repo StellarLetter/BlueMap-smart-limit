@@ -22,16 +22,23 @@ includeBuild("api")
 include(":core")
 include(":common")
 
-implementation("cli")
-implementation("fabric")
-implementation("forge")
-implementation("neoforge")
-implementation("paper")
-implementation("spigot")
-implementation("sponge")
-
 fun implementation(name: String) {
     val project = ":$name"
     include(project)
     project(project).projectDir = file("implementations/$name")
+}
+
+// Local fork convenience: -PfabricOnly=true avoids configuring the other platform modules.
+val fabricOnly = providers.gradleProperty("fabricOnly").orNull?.toBoolean() ?: false
+if (fabricOnly) {
+    implementation("cli")
+    implementation("fabric")
+} else {
+    implementation("cli")
+    implementation("fabric")
+    implementation("forge")
+    implementation("neoforge")
+    implementation("paper")
+    implementation("spigot")
+    implementation("sponge")
 }
