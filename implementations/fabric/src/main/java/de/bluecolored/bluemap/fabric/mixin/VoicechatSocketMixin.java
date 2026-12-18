@@ -42,7 +42,7 @@ public abstract class VoicechatSocketMixin {
 
     @Inject(method = "send([BLjava/net/SocketAddress;)V", at = @At("HEAD"), remap = false)
     private void bluemap$countVoiceOutbound(byte[] data, SocketAddress address, CallbackInfo ci) {
-        if (data != null) GameTrafficCounter.addOutbound(data.length);
+        if (data != null) GameTrafficCounter.addVoiceOutbound(data.length);
     }
 
 }

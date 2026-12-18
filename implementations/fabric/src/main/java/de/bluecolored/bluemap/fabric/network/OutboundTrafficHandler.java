@@ -43,7 +43,7 @@ public class OutboundTrafficHandler extends ChannelOutboundHandlerAdapter {
     @Override
     public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
         if (msg instanceof ByteBuf buf && ctx.channel().remoteAddress() instanceof InetSocketAddress) {
-            GameTrafficCounter.addOutbound(buf.readableBytes());
+            GameTrafficCounter.addMinecraftOutbound(buf.readableBytes());
             GameTrafficCounter.markAvailable();
         }
         ctx.write(msg, promise);

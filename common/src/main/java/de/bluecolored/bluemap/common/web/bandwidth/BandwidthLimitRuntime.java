@@ -73,11 +73,14 @@ public final class BandwidthLimitRuntime implements Closeable {
 
         AdaptiveBandwidthController controller = null;
         if (config.isAdaptive()) {
+            java.util.function.LongSupplier gameOutboundBytes = config.isRawTrafficSource()
+                    ? GameTrafficCounter::getRawOutboundBytes
+                    : GameTrafficCounter::getOutboundBytes;
             controller = new AdaptiveBandwidthController(
                     limiter,
                     backpressure,
                     config,
-                    GameTrafficCounter::getOutboundBytes,
+                    gameOutboundBytes,
                     GameTrafficCounter::isAvailable
             );
             controller.start();
@@ -85,10 +88,13 @@ public final class BandwidthLimitRuntime implements Closeable {
 
         int sendBufferBytes = config.getSendBufferKib() > 0 ? config.getSendBufferKib() * 1024 : -1;
 
+        String gameTrafficSource = config.isRawTrafficSource()
+                ? "minecraft-raw"
+                : GameTrafficCounter.describeMinecraftOutboundSource();
         Logger.global.logInfo(String.format(Locale.ROOT,
-                "Bandwidth limiter enabled: mode=%s, total-upload=%.3f Mbps, burst=%d ms",
+                "Bandwidth limiter enabled: mode=%s, total-upload=%.3f Mbps, burst=%d ms, game-traffic=%s+voice",
                 config.isStatic() ? "static" : "adaptive", config.getTotalUploadMbps(),
-                config.getBurstMs()));
+                config.getBurstMs(), gameTrafficSource));
 
         return new BandwidthLimitRuntime(limiter, backpressure, controller, sendBufferBytes);
     }
@@ -105,6 +111,10 @@ public final class BandwidthLimitRuntime implements Closeable {
         if (!config.isZeroFallback() && !"static".equalsIgnoreCase(config.getFallback())) {
             throw new ConfigurationException(
                     "bandwidth-limit.fallback must be either \"static\" or \"zero\"");
+        }
+        if (!config.isRawTrafficSource() && !config.isAutoTrafficSource()) {
+            throw new ConfigurationException(
+                    "bandwidth-limit.game-traffic-source must be either \"auto\" or \"raw\"");
         }
         if (config.getSafetyMarginPercent() < 0 || config.getSafetyMarginPercent() > 100) {
             throw new ConfigurationException(

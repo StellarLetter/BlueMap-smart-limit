@@ -44,14 +44,14 @@ Here you can see how many servers are using BlueMap:
 This fork adds an opt-in, process-wide upload limiter to the integrated webserver.
 
 - `webserver.conf` → `bandwidth-limit.total-upload-mbps` is the hard cap for the server's total upload (decimal Mbps, upload only).
-- The Fabric module counts **Minecraft protocol outbound bytes** (at the end of every server Netty pipeline, after compression/encryption) and **Simple Voice Chat UDP payload bytes** (optional mixin; the Voice Chat mod does not have to be installed).
+- The Fabric module counts **Minecraft protocol outbound bytes** and **Simple Voice Chat UDP payload bytes** (optional mixin; the Voice Chat mod does not have to be installed). By default (`game-traffic-source: "auto"`) it prefers ZstdNet's post-compression public outbound byte counter when ZstdNet is installed, because raw Netty frames on the loopback backend can overstate the game's actual public bandwidth. Without ZstdNet (or with `game-traffic-source: "raw"`) it uses raw Netty frame bytes. Raw Netty counting remains the safe fallback.
 - In `adaptive` mode BlueMap may use `max(0, cap − gamePeak − safetyMargin)`, where `gamePeak` is the peak measured game rate over `hold-ms`. If game traffic alone reaches the cap, BlueMap's rate becomes 0 and HTTP writes wait until bandwidth is available again.
 - Backstop: writes that block on the socket send buffer for `backpressure-threshold-ms` across at least `backpressure-min-clients` distinct client IPs are treated as evidence that the real uplink is saturated. The allowance is then multiplied by `1 − backpressure-backoff-factor` and recovers gradually after `backpressure-recovery-ms`.
 - TCP/IP and UDP/IP headers, retransmissions and untracked services are not counted; the safety margin and the backpressure backstop cover this.
 - `static` mode simply limits BlueMap to the cap. `fallback` (`static` / `zero`) controls what happens before the game traffic signal is available.
 - Only the integrated webserver is limited; an external reverse proxy or CDN serving the webroot is not covered.
 - The game traffic hooks are implemented in the Fabric module. Other implementations / the CLI see no game signal and therefore use the configured `fallback` rate (or `static` mode); the map's own token-bucket queue is intentional shaping, not evidence of a congested uplink. The backstop uses **blocked socket writes** for that reason.
-- With zstdnet's proxy in front of the game and voice ports, the counters measure the vanilla protocol/voice payload on the loopback backend. For compressible traffic this is larger than the compressed public wire traffic, so the limiter is deliberately conservative.
+- When ZstdNet is present, `auto` follows its post-compression public byte counter for Minecraft; `raw` counts the uncompressed backend bytes instead (conservative if compression is active). Voice chat is counted at the voice server's UDP send point; if ZstdNet tunnels voice UDP, tunnel framing is not included.
 - A slow map client can also fill its socket send buffer, so the backstop may trigger when several distinct client IPs read very slowly. Raise `backpressure-min-clients` or disable the backstop if that is not desired.
 
 Example:
@@ -62,6 +62,7 @@ bandwidth-limit: {
   total-upload-mbps: 8.0
   mode: "adaptive"
   fallback: "static"
+  game-traffic-source: "auto"
   safety-margin-percent: 10
   sample-interval-ms: 100
   hold-ms: 1000

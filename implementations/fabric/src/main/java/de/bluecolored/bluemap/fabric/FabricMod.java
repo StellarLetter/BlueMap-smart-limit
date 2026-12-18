@@ -31,6 +31,7 @@ import de.bluecolored.bluemap.common.commands.BrigadierExecutionHandler;
 import de.bluecolored.bluemap.common.commands.Commands;
 import de.bluecolored.bluemap.common.plugin.Plugin;
 import de.bluecolored.bluemap.common.serverinterface.*;
+import de.bluecolored.bluemap.fabric.network.ZstdnetTrafficBridge;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.util.Key;
@@ -105,9 +106,27 @@ public class FabricMod implements ModInitializer, Server {
 
         ServerLifecycleEvents.SERVER_STARTED.register((MinecraftServer server) -> {
             this.serverInstance = server;
+            if (server.isDedicatedServer()) ZstdnetTrafficBridge.tryInstall();
 
             new Thread(() -> {
                 Logger.global.logInfo("Loading BlueMap...");
+
+                // Prefer ZstdNet's post-compression public counters before the limiter is created.
+                // If ZstdNet is present but its runtime is still starting, wait briefly; the tick
+                // hook keeps retrying on its own if this attempt gives up.
+                if (server.isDedicatedServer()) {
+                    long deadline = System.currentTimeMillis() + 2000L;
+                    while (!ZstdnetTrafficBridge.tryInstall()
+                            && !ZstdnetTrafficBridge.isUnavailable()
+                            && System.currentTimeMillis() < deadline) {
+                        try {
+                            Thread.sleep(50L);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
 
                 try {
                     pluginInstance.load();
@@ -134,6 +153,7 @@ public class FabricMod implements ModInitializer, Server {
 
         ServerTickEvents.END_SERVER_TICK.register((MinecraftServer server) -> {
             try {
+                if (server.isDedicatedServer()) ZstdnetTrafficBridge.tryInstall();
                 if (server == this.serverInstance) this.updateSomePlayers();
             } catch (RuntimeException e) {
                 Logger.global.logError("Exception trying to update players", e);

@@ -57,6 +57,12 @@ public class BandwidthLimitConfig {
      */
     private String fallback = "static";
 
+    /**
+     * "auto" uses ZstdNet's post-compression public byte counter for Minecraft when ZstdNet is
+     * installed, otherwise raw Netty frames. "raw" always counts raw Netty frames.
+     */
+    private String gameTrafficSource = "auto";
+
     private double safetyMarginPercent = 10.0;
     private int sampleIntervalMs = 100;
     private int holdMs = 1000;
@@ -86,6 +92,14 @@ public class BandwidthLimitConfig {
 
     public boolean isZeroFallback() {
         return "zero".equalsIgnoreCase(fallback);
+    }
+
+    public boolean isRawTrafficSource() {
+        return "raw".equalsIgnoreCase(gameTrafficSource);
+    }
+
+    public boolean isAutoTrafficSource() {
+        return "auto".equalsIgnoreCase(gameTrafficSource);
     }
 
 }
