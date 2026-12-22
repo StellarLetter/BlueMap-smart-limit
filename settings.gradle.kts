@@ -28,14 +28,13 @@ fun implementation(name: String) {
     project(project).projectDir = file("implementations/$name")
 }
 
-// Local fork convenience: -PfabricOnly=true avoids configuring the other platform modules.
-val fabricOnly = providers.gradleProperty("fabricOnly").orNull?.toBoolean() ?: false
-if (fabricOnly) {
+// Local fork convenience: -PpaperOnly=true avoids configuring the other platform modules.
+val paperOnly = providers.gradleProperty("paperOnly").orNull?.toBoolean() ?: false
+if (paperOnly) {
     implementation("cli")
-    implementation("fabric")
+    implementation("paper")
 } else {
     implementation("cli")
-    implementation("fabric")
     implementation("forge")
     implementation("neoforge")
     implementation("paper")

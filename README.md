@@ -44,14 +44,13 @@ Here you can see how many servers are using BlueMap:
 This fork adds an opt-in, process-wide upload limiter to the integrated webserver.
 
 - `webserver.conf` → `bandwidth-limit.total-upload-mbps` is the hard cap for the server's total upload (decimal Mbps, upload only).
-- The Fabric module counts **Minecraft protocol outbound bytes** and **Simple Voice Chat UDP payload bytes** (optional mixin; the Voice Chat mod does not have to be installed). By default (`game-traffic-source: "auto"`) it prefers ZstdNet's post-compression public outbound byte counter when ZstdNet is installed, because raw Netty frames on the loopback backend can overstate the game's actual public bandwidth. Without ZstdNet (or with `game-traffic-source: "raw"`) it uses raw Netty frame bytes. Raw Netty counting remains the safe fallback.
+- 本 fork 在 COSMOS 服务器上以 Paper 插件（`implementations/paper`）部署。原 Fabric 服务端模块及其 Minecraft/语音流量计数钩子已移除；Paper 端没有游戏流量信号，`adaptive` 按 `fallback`（`static`/`zero`）处理，`total-upload-mbps` 与反压退避仍然生效。
 - In `adaptive` mode BlueMap may use `max(0, cap − gamePeak − safetyMargin)`, where `gamePeak` is the peak measured game rate over `hold-ms`. If game traffic alone reaches the cap, BlueMap's rate becomes 0 and HTTP writes wait until bandwidth is available again.
 - Backstop: writes that block on the socket send buffer for `backpressure-threshold-ms` across at least `backpressure-min-clients` distinct client IPs are treated as evidence that the real uplink is saturated. The allowance is then multiplied by `1 − backpressure-backoff-factor` and recovers gradually after `backpressure-recovery-ms`.
 - TCP/IP and UDP/IP headers, retransmissions and untracked services are not counted; the safety margin and the backpressure backstop cover this.
 - `static` mode simply limits BlueMap to the cap. `fallback` (`static` / `zero`) controls what happens before the game traffic signal is available.
 - Only the integrated webserver is limited; an external reverse proxy or CDN serving the webroot is not covered.
-- The game traffic hooks are implemented in the Fabric module. Other implementations / the CLI see no game signal and therefore use the configured `fallback` rate (or `static` mode); the map's own token-bucket queue is intentional shaping, not evidence of a congested uplink. The backstop uses **blocked socket writes** for that reason.
-- When ZstdNet is present, `auto` follows its post-compression public byte counter for Minecraft; `raw` counts the uncompressed backend bytes instead (conservative if compression is active). Voice chat is counted at the voice server's UDP send point; if ZstdNet tunnels voice UDP, tunnel framing is not included.
+- Paper 插件与 CLI 没有游戏流量信号，使用配置的 `fallback`（或 `static` 模式）；地图自身的令牌桶队列是有意的整形，不能当作拥塞证据，因此反压只用 **blocked socket writes** 判断。
 - A slow map client can also fill its socket send buffer, so the backstop may trigger when several distinct client IPs read very slowly. Raise `backpressure-min-clients` or disable the backstop if that is not desired.
 
 Example:
@@ -81,10 +80,10 @@ bandwidth-limit: {
 Build (local fork; the `api` submodule is vendored in-tree):
 
 ```bash
-./gradlew :fabric:mergeShadowAndJarJar -PfabricOnly=true -x :common:zipWebapp
+./gradlew :paper:build -PpaperOnly=true -x :common:zipWebapp
 ```
 
-`common/src/main/resources/de/bluecolored/bluemap/webapp.zip` is generated from the webapp normally; for a quick build it can be extracted from an official BlueMap jar (it is ignored by git). The deployable file is `implementations/fabric/build/libs/fabric-<version>-merged.jar`. The `-PfabricOnly=true` switch only configures the `cli`, `core`, `common`, `api` and `fabric` projects.
+`common/src/main/resources/de/bluecolored/bluemap/webapp.zip` is generated from the webapp normally; for a quick build it can be extracted from an official BlueMap jar (it is ignored by git). The `-PpaperOnly=true` switch only configures the `cli`, `core`, `common`, `api` and `paper` projects.
 
 ## Development
 ### Clone
