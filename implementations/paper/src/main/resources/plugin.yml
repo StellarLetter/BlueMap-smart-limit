@@ -6,6 +6,7 @@ api-version: "${api_version}"
 folia-supported: true
 author: "Blue (TBlueF / Lukas Rieger)"
 website: "https://github.com/BlueMap-Minecraft"
+softdepend: [ "ZstdNet", "voicechat" ]
 
 libraries:
   - "com.flowpowered:flow-math:${flow_math_version}"

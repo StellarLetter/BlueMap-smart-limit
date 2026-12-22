@@ -30,6 +30,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import de.bluecolored.bluecommands.brigadier.BrigadierBridge;
 import de.bluecolored.bluemap.common.commands.BrigadierExecutionHandler;
 import de.bluecolored.bluemap.common.commands.Commands;
+import de.bluecolored.bluemap.bukkit.traffic.GameTrafficBridge;
 import de.bluecolored.bluemap.common.plugin.Plugin;
 import de.bluecolored.bluemap.common.serverinterface.Player;
 import de.bluecolored.bluemap.common.serverinterface.Server;
@@ -136,6 +137,9 @@ public class BukkitPlugin extends JavaPlugin implements Server, Listener {
             initPlayer(player);
         }
 
+        //measure game traffic for the adaptive upload limiter
+        GameTrafficBridge.start();
+
         //load bluemap
         new Thread(() -> {
             try {
@@ -154,6 +158,7 @@ public class BukkitPlugin extends JavaPlugin implements Server, Listener {
 
     @Override
     public void onDisable() {
+        GameTrafficBridge.stop();
         Logger.global.logInfo("Stopping...");
         scheduledTasks.forEach(task -> {
             if (task != null) task.cancel();
@@ -278,6 +283,8 @@ public class BukkitPlugin extends JavaPlugin implements Server, Listener {
     }
 
     private void initPlayer(org.bukkit.entity.Player bukkitPlayer) {
+        GameTrafficBridge.installMinecraftCounter(bukkitPlayer);
+
         BukkitPlayer player = new BukkitPlayer(bukkitPlayer);
         onlinePlayerMap.put(bukkitPlayer.getUniqueId(), player);
         onlinePlayerList.add(player);

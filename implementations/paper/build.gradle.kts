@@ -22,6 +22,10 @@ dependencies {
     }
 
     shadow ("io.papermc.paper:paper-api:$paperVersion")
+    compileOnly ("io.netty:netty-transport:4.2.19.Final")
+    compileOnly ("io.netty:netty-buffer:4.2.19.Final")
+    testImplementation ("io.netty:netty-transport:4.2.19.Final")
+    testImplementation ("io.netty:netty-buffer:4.2.19.Final")
     api ( libs.bstats.bukkit )
     api ( libs.bluecommands.brigadier ) {
         exclude ( group = "com.mojang", module = "brigadier" )
