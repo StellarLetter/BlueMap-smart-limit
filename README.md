@@ -44,13 +44,14 @@ Here you can see how many servers are using BlueMap:
 This fork adds an opt-in, process-wide upload limiter to the integrated webserver.
 
 - `webserver.conf` → `bandwidth-limit.total-upload-mbps` is the hard cap for the server's total upload (decimal Mbps, upload only).
-- 本 fork 在 COSMOS 服务器上以 Paper 插件（`implementations/paper`）部署。原 Fabric 服务端模块及其 Minecraft/语音流量计数钩子已移除；Paper 端没有游戏流量信号，`adaptive` 按 `fallback`（`static`/`zero`）处理，`total-upload-mbps` 与反压退避仍然生效。
+- 本 fork 在 COSMOS 服务器上以 Paper 插件（`implementations/paper`）部署。Paper 端在 `auto` 模式下读取 ZstdNet 的公网出站字节（压缩后，包含经其入口的 raw 直通连接）作为 Minecraft 流量；ZstdNet 不可用时改为在玩家连接的 Netty 管道末端统计原始出站帧。安装 Simple Voice Chat 时还会计入其 UDP 语音出站载荷。信号不可用时 `adaptive` 才按 `fallback`（`static`/`zero`）处理；`total-upload-mbps` 与反压退避始终生效。
 - In `adaptive` mode BlueMap may use `max(0, cap − gamePeak − safetyMargin)`, where `gamePeak` is the peak measured game rate over `hold-ms`. If game traffic alone reaches the cap, BlueMap's rate becomes 0 and HTTP writes wait until bandwidth is available again.
 - Backstop: writes that block on the socket send buffer for `backpressure-threshold-ms` across at least `backpressure-min-clients` distinct client IPs are treated as evidence that the real uplink is saturated. The allowance is then multiplied by `1 − backpressure-backoff-factor` and recovers gradually after `backpressure-recovery-ms`.
 - TCP/IP and UDP/IP headers, retransmissions and untracked services are not counted; the safety margin and the backpressure backstop cover this.
 - `static` mode simply limits BlueMap to the cap. `fallback` (`static` / `zero`) controls what happens before the game traffic signal is available.
 - Only the integrated webserver is limited; an external reverse proxy or CDN serving the webroot is not covered.
-- Paper 插件与 CLI 没有游戏流量信号，使用配置的 `fallback`（或 `static` 模式）；地图自身的令牌桶队列是有意的整形，不能当作拥塞证据，因此反压只用 **blocked socket writes** 判断。
+- Paper 插件通过 `softdepend` 让 ZstdNet、voicechat（若已安装）先启用，以便启动时接上计数器；未安装这些插件时 Minecraft 仍按 Netty 原始帧计数，语音流量不计入。CLI 没有游戏流量信号，使用 `fallback`。地图自身的令牌桶队列是有意的整形，不能当作拥塞证据，因此反压只用 **blocked socket writes** 判断。
+- `auto` 的 ZstdNet 计数只覆盖经其监听的入口（含 raw 直通）的连接，不包含绕过代理直连后端 `server-port` 的玩家；这类部署应只暴露 ZstdNet 入口，或改用 `game-traffic-source: "raw"`（统计所有玩家在后端 Netty 的原始出站帧，代理玩家按压缩前字节计）。
 - A slow map client can also fill its socket send buffer, so the backstop may trigger when several distinct client IPs read very slowly. Raise `backpressure-min-clients` or disable the backstop if that is not desired.
 
 Example:
