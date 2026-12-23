@@ -69,6 +69,8 @@ tasks.shadowJar {
 }
 
 tasks.processResources {
+    inputs.property("pluginVersion", project.version.toString())
+
     from("src/main/resources") {
         include("plugin.yml")
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
